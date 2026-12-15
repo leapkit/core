@@ -3,11 +3,14 @@ package server
 import (
 	"cmp"
 	_ "embed"
+	"errors"
 	"fmt"
 	"html/template"
 	"log/slog"
 	"net/http"
 	"strings"
+
+	"go.leapkit.dev/core/server/internal/response"
 )
 
 var (
@@ -61,12 +64,25 @@ func errorTemplate(status int, title, description string) string {
 	return builder.String()
 }
 
+// ErrorHandler handles errors passed to Error and Errorf.
+type ErrorHandler func(w http.ResponseWriter, r *http.Request, status int, err error)
+
 // Error writes an HTTP error response, logging the error message.
-// Unlike http.Error, this function determines the Content-Type dynamically
-// depending on whether a message is found in the errorMessageMap for the given HTTPStatus.
-// If no error message is registered, it defaults to the error's message content type.
+// If a custom ErrorHandler was configured via WithErrorHandler on the server,
+// it is invoked with the request, status, and error.
+// Otherwise, this function determines the Content-Type dynamically depending on
+// whether a message is found in errorMessageMap for the given HTTPStatus.
 func Error(w http.ResponseWriter, err error, HTTPStatus int) {
-	slog.Error(err.Error())
+	if err == nil {
+		err = errors.New(http.StatusText(HTTPStatus))
+	}
+
+	if handler, req := findErrorHandler(w); handler != nil {
+		handler(w, req, HTTPStatus, err)
+		return
+	}
+
+	slog.Error(err.Error(), "status", HTTPStatus)
 
 	content := []byte(cmp.Or(errorMessageMap[HTTPStatus], err.Error()))
 
@@ -77,6 +93,22 @@ func Error(w http.ResponseWriter, err error, HTTPStatus int) {
 
 	w.WriteHeader(HTTPStatus)
 	w.Write(content)
+}
+
+func findErrorHandler(w http.ResponseWriter) (ErrorHandler, *http.Request) {
+	for cur := w; cur != nil; {
+		if rw, ok := cur.(*response.Writer); ok && rw.OnError != nil {
+			return rw.OnError, rw.Request
+		}
+
+		u, ok := cur.(interface{ Unwrap() http.ResponseWriter })
+		if !ok {
+			break
+		}
+		cur = u.Unwrap()
+	}
+
+	return nil, nil
 }
 
 // Errorf is a convenient function to write an HTTP error response with a formatted message
