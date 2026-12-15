@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"slices"
 	"time"
 
 	"go.leapkit.dev/core/server/internal/response"
@@ -55,7 +56,8 @@ func New(options ...Option) *mux {
 		router: &router{
 			prefix:     "",
 			mux:        http.NewServeMux(),
-			middleware: baseMiddleware,
+			middleware: slices.Clone(baseMiddleware),
+			rootSet:    new(bool),
 		},
 
 		host: "0.0.0.0",
@@ -76,7 +78,7 @@ func (s *mux) Router() Router {
 func (s *mux) Handler() http.Handler {
 	// if no catch-all or root route has been set
 	// we use the default one
-	if !s.rootSet {
+	if s.rootSet == nil || !*s.rootSet {
 		s.Handle("/", defaultCatchAllHandler)
 	}
 

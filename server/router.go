@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 
 	"go.leapkit.dev/core/server/internal/response"
@@ -14,6 +15,10 @@ import (
 type Router interface {
 	// Use allows to specify a middleware that should be executed for all the handlers
 	Use(middleware ...Middleware)
+
+	// With returns a copy of the router with the given middleware appended,
+	// without modifying the original router's middleware stack.
+	With(middleware ...Middleware) Router
 
 	// ResetMiddleware clears the list of middleware on the router by setting the baseMiddleware.
 	ResetMiddleware()
@@ -37,13 +42,28 @@ type router struct {
 	prefix     string
 	mux        *http.ServeMux
 	middleware []Middleware
-	rootSet    bool
+	rootSet    *bool
 }
 
 // Use allows to specify a middleware that should be executed for all the handlers
 // in the group
 func (rg *router) Use(middleware ...Middleware) {
 	rg.middleware = append(rg.middleware, middleware...)
+}
+
+// With returns a copy of the router with the given middleware appended,
+// leaving the original router's middleware stack unchanged.
+func (rg *router) With(middleware ...Middleware) Router {
+	mws := make([]Middleware, 0, len(rg.middleware)+len(middleware))
+	mws = append(mws, rg.middleware...)
+	mws = append(mws, middleware...)
+
+	return &router{
+		prefix:     rg.prefix,
+		mux:        rg.mux,
+		middleware: mws,
+		rootSet:    rg.rootSet,
+	}
 }
 
 // ResetMiddleware clears the list of middleware on the router by setting the baseMiddleware.
@@ -67,7 +87,9 @@ func (rg *router) Handle(pattern string, handler http.Handler) {
 	pattern = strings.Trim(pattern, " ")
 
 	// When this route is set we mark the rootSet as true
-	rg.rootSet = rg.rootSet || (pattern == "/")
+	if pattern == "/" && rg.rootSet != nil {
+		*rg.rootSet = true
+	}
 
 	// Wrapping with the middleware
 	for i := len(rg.middleware) - 1; i >= 0; i-- {
@@ -98,7 +120,8 @@ func (rg *router) Group(prefix string, rfn func(rg Router)) {
 	group := &router{
 		prefix:     path.Join(rg.prefix, prefix),
 		mux:        rg.mux,
-		middleware: rg.middleware,
+		middleware: slices.Clone(rg.middleware),
+		rootSet:    rg.rootSet,
 	}
 
 	rfn(group)
