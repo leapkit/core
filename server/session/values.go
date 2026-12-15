@@ -47,19 +47,38 @@ func Delete(r *http.Request, w http.ResponseWriter, key string) error {
 	return nil
 }
 
-// Clear removes all values from the session.
+// Clear removes all values from the session, expires the session cookie
+// (MaxAge = -1), and saves the session.
 // Returns an error if the session is not in the request context.
 func Clear(r *http.Request, w http.ResponseWriter) error {
-	session, ok := r.Context().Value(ctxKey).(*sessions.Session)
-	if !ok || session == nil {
+	if r == nil {
 		return ErrSessionNotFound
 	}
 
-	for k := range session.Values {
-		delete(session.Values, k)
+	sess, ok := r.Context().Value(ctxKey).(*sessions.Session)
+	if !ok || sess == nil {
+		return ErrSessionNotFound
 	}
 
-	return nil
+	for k := range sess.Values {
+		delete(sess.Values, k)
+	}
+
+	if sess.Options == nil {
+		sess.Options = &sessions.Options{}
+	}
+	sess.Options.MaxAge = -1
+
+	if w == nil {
+		return nil
+	}
+
+	// Unwrap saver to avoid triggering a redundant save via saver.Header().
+	if sw, ok := w.(*saver); ok {
+		w = sw.ResponseWriter
+	}
+
+	return sess.Save(r, w)
 }
 
 // Save persists the current session state.
