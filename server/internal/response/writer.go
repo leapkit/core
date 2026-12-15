@@ -8,10 +8,17 @@ import (
 )
 
 // Writer is a custom wrapper around http.ResponseWriter used in the server package.
-// It also captures the HTTP status code and and implements the http.Flusher and http.Hijacker interfaces.
+// It also captures the HTTP status code and implements the http.Flusher and http.Hijacker interfaces.
 type Writer struct {
 	http.ResponseWriter
-	Status int
+	Status  int
+	Request *http.Request
+	OnError func(w http.ResponseWriter, r *http.Request, status int, err error)
+}
+
+// Unwrap returns the underlying http.ResponseWriter.
+func (w *Writer) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
 }
 
 // WriteHeader sets the status code and calls the WriteHeader() method of http.ResponseWriter.

@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
+	"time"
 
 	"go.leapkit.dev/core/assets"
 	"go.leapkit.dev/core/server/session"
@@ -79,6 +80,33 @@ func WithAssets(embedded fs.FS, servingPath string) Option {
 func WithErrorMessage(status int, message string) Option {
 	return func(m *mux) {
 		errorMessageMap[status] = message
+	}
+}
+
+// WithErrorHandler configures a custom error handler invoked by server.Error
+// and server.Errorf for requests served by this server.
+func WithErrorHandler(fn ErrorHandler) Option {
+	return func(m *mux) {
+		m.errorHandler = fn
+	}
+}
+
+// WithTimeouts configures ReadTimeout, WriteTimeout, and IdleTimeout on the
+// underlying http.Server used by ListenAndServe and Serve.
+func WithTimeouts(read, write, idle time.Duration) Option {
+	return func(m *mux) {
+		m.readTimeout = read
+		m.writeTimeout = write
+		m.idleTimeout = idle
+		m.timeoutsSet = true
+	}
+}
+
+// WithShutdownTimeout configures the maximum duration ListenAndServe and Serve
+// wait for active connections to drain when ctx is cancelled.
+func WithShutdownTimeout(d time.Duration) Option {
+	return func(m *mux) {
+		m.shutdownTimeout = d
 	}
 }
 
