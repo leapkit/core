@@ -1,8 +1,10 @@
 package server
 
 import (
+	"fmt"
 	"io/fs"
 	"net/http"
+	"path"
 
 	"go.leapkit.dev/core/assets"
 	"go.leapkit.dev/core/server/session"
@@ -67,7 +69,10 @@ func WithAssets(embedded fs.FS, servingPath string) Option {
 			})
 		})
 
-		m.Folder(manager.HandlerPattern(), manager)
+		m.mux.Handle(
+			fmt.Sprintf("GET %s/", path.Join(m.prefix, manager.HandlerPattern())),
+			manager.Handler(),
+		)
 	}
 }
 

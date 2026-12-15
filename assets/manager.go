@@ -15,7 +15,7 @@ type manager struct {
 
 	servingPath string
 
-	fmut       sync.Mutex
+	fmut       sync.RWMutex
 	fileToHash map[string]string
 	hashToFile map[string]string
 }

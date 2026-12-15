@@ -31,9 +31,9 @@ func (m *manager) Path(name string) string {
 func (m *manager) PathFor(name string) (string, error) {
 	normalized := m.normalize(name)
 
-	m.fmut.Lock()
+	m.fmut.RLock()
 	hashed, ok := m.fileToHash[normalized]
-	m.fmut.Unlock()
+	m.fmut.RUnlock()
 
 	// Return cached hashed filename if available
 	// and not in development environment
