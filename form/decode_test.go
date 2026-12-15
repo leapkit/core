@@ -1404,4 +1404,36 @@ func TestDecode(t *testing.T) {
 			t.Errorf("expected Owner.Balance %f, got %f", 1000.50, account.Owner.Balance)
 		}
 	})
+
+	t.Run("decodes HTML checkbox on and off values for bool", func(t *testing.T) {
+		type Tool struct {
+			Name    string
+			Enabled bool
+		}
+		var data struct {
+			Tools []Tool
+		}
+
+		vals := url.Values{}
+		vals.Set("Tools[0].Name", "schedule")
+		vals.Set("Tools[0].Enabled", "on")
+		vals.Set("Tools[1].Name", "chat")
+		vals.Set("Tools[1].Enabled", "off")
+		vals.Set("Tools[2].Name", "docs")
+		vals.Set("Tools[2].Enabled", "ON")
+
+		req, _ := http.NewRequest("POST", "/", strings.NewReader(vals.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+		if err := form.Decode(req, &data); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+
+		if len(data.Tools) != 3 {
+			t.Fatalf("expected 3 tools, got %d", len(data.Tools))
+		}
+		if !data.Tools[0].Enabled || data.Tools[1].Enabled || !data.Tools[2].Enabled {
+			t.Errorf("unexpected Enabled values: %+v", data.Tools)
+		}
+	})
 }

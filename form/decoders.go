@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"reflect"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -84,6 +85,13 @@ func RegisterCustomTypeFunc[T any](fn func(string) (T, error), customType ...any
 // These are used by the form decoder to convert string values to the appropriate Go types.
 var builtInDecoders = map[reflect.Kind]func(string) (any, error){
 	reflect.Bool: func(value string) (any, error) {
+		switch strings.ToLower(strings.TrimSpace(value)) {
+		case "on":
+			return true, nil
+		case "off":
+			return false, nil
+		}
+
 		v, err := strconv.ParseBool(value)
 		if err != nil {
 			return nil, fmt.Errorf("invalid bool value: %q", value)
