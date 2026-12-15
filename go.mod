@@ -1,6 +1,6 @@
 module go.leapkit.dev/core
 
-go 1.22
+go 1.27
 
 require (
 	github.com/gobuffalo/plush/v5 v5.0.2

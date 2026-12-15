@@ -40,7 +40,7 @@ This library serves as a foundational component for the Leapkit ecosystem - a Go
 - **Modularity**: Each component can be used independently
 - **Convention over Configuration**: Sensible defaults (like `app/layouts/application.html` for layouts)
 - **Database Agnostic**: Support for multiple database systems
-- **Modern Go Practices**: Uses Go 1.22+ and follows contemporary Go patterns
+- **Modern Go Practices**: Uses Go 1.27+ and follows contemporary Go patterns
 
 ## 📦 Dependencies
 
