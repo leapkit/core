@@ -7,11 +7,17 @@ import "github.com/gorilla/sessions"
 // that helpers by receiving a pointer to the session.
 func flashHelper(session *sessions.Session) func(string) string {
 	return func(key string) string {
-		val := session.Flashes(key)
-		if len(val) == 0 {
+		if session == nil {
 			return ""
 		}
 
-		return val[0].(string)
+		val := session.Flashes(key)
+		for _, item := range val {
+			if msg, ok := item.(string); ok {
+				return msg
+			}
+		}
+
+		return ""
 	}
 }
