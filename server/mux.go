@@ -7,6 +7,7 @@ package server
 import (
 	"fmt"
 	"net/http"
+	"slices"
 )
 
 // defaultCatchAllHandler to log and return a 404 for all routes except the root route.
@@ -34,7 +35,8 @@ func New(options ...Option) *mux {
 		router: &router{
 			prefix:     "",
 			mux:        http.NewServeMux(),
-			middleware: baseMiddleware,
+			middleware: slices.Clone(baseMiddleware),
+			rootSet:    new(bool),
 		},
 
 		host: "0.0.0.0",
@@ -55,7 +57,7 @@ func (s *mux) Router() Router {
 func (s *mux) Handler() http.Handler {
 	// if no catch-all or root route has been set
 	// we use the default one
-	if !s.rootSet {
+	if s.rootSet == nil || !*s.rootSet {
 		s.Handle("/", defaultCatchAllHandler)
 	}
 
