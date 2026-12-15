@@ -81,3 +81,13 @@ func WithErrorMessage(status int, message string) Option {
 		errorMessageMap[status] = message
 	}
 }
+
+// WithServices attaches the given Services container to the server's router
+// so all registered services are available on every request context.
+func WithServices(s *Services) Option {
+	return func(m *mux) {
+		if s != nil {
+			s.Attach(m.router)
+		}
+	}
+}
