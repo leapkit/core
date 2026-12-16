@@ -2,10 +2,8 @@ package session
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 
-	"github.com/gorilla/sessions"
 	"go.leapkit.dev/core/server/internal/response"
 )
 
@@ -18,7 +16,7 @@ var ctxKey contextKey = "session"
 type contextKey string
 
 func New(secret, name string, options ...Option) *session {
-	store := sessions.NewCookieStore([]byte(secret))
+	store := NewCookieStore([]byte(secret))
 
 	// Default options.
 	store.Options.HttpOnly = true
@@ -40,31 +38,30 @@ func New(secret, name string, options ...Option) *session {
 
 type session struct {
 	name  string
-	store *sessions.CookieStore
+	store *Store
 }
 
 // Register returns an *http.Request with the session set in its context and also
 // a custom http.ResponseWriter implementation that will save the session after each HTTP call.
 func (s *session) Register(w http.ResponseWriter, r *http.Request) (http.ResponseWriter, *http.Request) {
-	session, err := s.store.Get(r, s.name)
-	if err != nil {
-		fmt.Println(err, "session_name", s.name)
-	}
+	// A cookie that cannot be verified yields a fresh session, so the error
+	// is safe to ignore here: the handler always gets a usable session.
+	sess, _ := s.store.Get(r, s.name)
 
 	// Look for a valuer in the context and set the values for flash
 	// and session so that they can be used in other components of the request.
 	vlr, ok := r.Context().Value("valuer").(interface{ Set(string, any) })
 	if ok {
-		vlr.Set("flash", flashHelper(session))
-		vlr.Set("session", func() *sessions.Session { return session })
+		vlr.Set("flash", flashHelper(sess))
+		vlr.Set("session", func() *Session { return sess })
 	}
 
-	r = r.WithContext(context.WithValue(r.Context(), ctxKey, session))
+	r = r.WithContext(context.WithValue(r.Context(), ctxKey, sess))
 
 	w = &saver{
 		Writer: &response.Writer{ResponseWriter: w},
 		req:    r,
-		store:  session,
+		store:  sess,
 	}
 
 	return w, r

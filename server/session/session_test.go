@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/gobuffalo/plush/v5"
-	"github.com/gorilla/sessions"
+
 	"go.leapkit.dev/core/server"
 	"go.leapkit.dev/core/server/session"
 )
@@ -225,61 +225,61 @@ func TestSessionOptions(t *testing.T) {
 	tests := []struct {
 		name   string
 		option session.Option
-		check  func(*sessions.CookieStore) bool
+		check  func(*session.Store) bool
 	}{
 		{
 			name:   "WithDomain",
 			option: session.WithDomain("example.com"),
-			check: func(store *sessions.CookieStore) bool {
+			check: func(store *session.Store) bool {
 				return store.Options.Domain == "example.com"
 			},
 		},
 		{
 			name:   "WithSecure true",
 			option: session.WithSecure(true),
-			check: func(store *sessions.CookieStore) bool {
+			check: func(store *session.Store) bool {
 				return store.Options.Secure == true
 			},
 		},
 		{
 			name:   "WithSecure false",
 			option: session.WithSecure(false),
-			check: func(store *sessions.CookieStore) bool {
+			check: func(store *session.Store) bool {
 				return store.Options.Secure == false
 			},
 		},
 		{
 			name:   "WithSameSite Strict",
 			option: session.WithSameSite(http.SameSiteStrictMode),
-			check: func(store *sessions.CookieStore) bool {
+			check: func(store *session.Store) bool {
 				return store.Options.SameSite == http.SameSiteStrictMode
 			},
 		},
 		{
 			name:   "WithPath",
 			option: session.WithPath("/app"),
-			check: func(store *sessions.CookieStore) bool {
+			check: func(store *session.Store) bool {
 				return store.Options.Path == "/app"
 			},
 		},
 		{
 			name:   "WithMaxAge",
 			option: session.WithMaxAge(3600),
-			check: func(store *sessions.CookieStore) bool {
+			check: func(store *session.Store) bool {
 				return store.Options.MaxAge == 3600
 			},
 		},
 		{
 			name:   "WithHTTPOnly false",
 			option: session.WithHTTPOnly(false),
-			check: func(store *sessions.CookieStore) bool {
+			check: func(store *session.Store) bool {
 				return store.Options.HttpOnly == false
 			},
 		},
 		{
 			name:   "WithSecureFlag true",
 			option: session.WithSecureFlag(true),
-			check: func(store *sessions.CookieStore) bool {
+			check: func(store *session.Store) bool {
 				return store.Options.Secure == true
 			},
 		},
@@ -342,7 +342,7 @@ func TestRegisterSessionTypes(t *testing.T) {
 		sess := session.FromCtx(r.Context())
 		custom := sess.Values["custom"].(CustomStruct)
 		slice := sess.Values["slice"].([]string)
-		
+
 		result := fmt.Sprintf("%s:%d:%v", custom.Name, custom.Value, slice)
 		w.Write([]byte(result))
 	})
@@ -383,7 +383,7 @@ func TestAddHelpers(t *testing.T) {
 			// Add mock renderer to context
 			ctx := context.WithValue(req.Context(), "renderer", mockRenderer)
 			req = req.WithContext(ctx)
-			
+
 			h.ServeHTTP(w, req)
 			rendererValues = mockRenderer.values
 		})
@@ -433,7 +433,7 @@ func TestAddHelpers(t *testing.T) {
 	}
 
 	// Test session helper functionality
-	sessionHelper, ok := rendererValues["session"].(func() *sessions.Session)
+	sessionHelper, ok := rendererValues["session"].(func() *session.Session)
 	if !ok {
 		t.Error("Session helper is not a function")
 	} else {
@@ -487,7 +487,7 @@ func TestFlashHelperEdgeCases(t *testing.T) {
 
 	sess := session.FromCtx(savedContext)
 	helper := getFlashHelper(sess)
-	
+
 	result := helper("nonexistent")
 	if result != "" {
 		t.Errorf("Expected empty string for nonexistent flash, got '%s'", result)
@@ -501,7 +501,7 @@ func TestFlashHelperEdgeCases(t *testing.T) {
 
 	sess = session.FromCtx(savedContext)
 	helper = getFlashHelper(sess)
-	
+
 	result = helper("custom")
 	if result != "first" {
 		t.Errorf("Expected 'first', got '%s'", result)
@@ -582,26 +582,26 @@ func TestSaverFunctionality(t *testing.T) {
 func TestSessionWithValuer(t *testing.T) {
 	// Test the direct integration with valuer during session registration
 	mockValuer := &mockValuer{values: make(map[string]any)}
-	
+
 	// Create a session manually to test valuer integration
 	sess := session.New("test", "secret")
-	
+
 	req := httptest.NewRequest("GET", "/", nil)
 	ctx := context.WithValue(req.Context(), "valuer", mockValuer)
 	req = req.WithContext(ctx)
-	
+
 	res := httptest.NewRecorder()
-	
+
 	// Call Register to trigger valuer integration
 	w, r := sess.Register(res, req)
-	
+
 	// Add a flash to the session
 	sessionFromCtx := session.FromCtx(r.Context())
 	sessionFromCtx.AddFlash("test flash")
-	
+
 	// Trigger session save
 	w.Write([]byte("OK"))
-	
+
 	// Check that flash and session were set in valuer during registration
 	if mockValuer.values["flash"] == nil {
 		t.Error("Flash was not set in valuer")
@@ -623,7 +623,7 @@ func TestSessionWithValuer(t *testing.T) {
 	}
 
 	// Test session helper from valuer
-	sessionHelper, ok := mockValuer.values["session"].(func() *sessions.Session)
+	sessionHelper, ok := mockValuer.values["session"].(func() *session.Session)
 	if !ok {
 		t.Error("Session valuer is not a function")
 	} else {
@@ -653,9 +653,9 @@ func (m *mockValuer) Set(key string, value any) {
 
 func TestSessionErrorHandling(t *testing.T) {
 	// Test error handling when session retrieval fails
-	// This is hard to test directly since gorilla/sessions doesn't expose easy ways to force errors
-	// But we can at least verify the session creation with invalid parameters doesn't panic
-	
+	// Decode failures are handled by the store; here we verify that session
+	// creation with invalid parameters does not panic or crash the application.
+
 	// Test with empty secret (this will cause session errors but shouldn't crash)
 	s := server.New(
 		server.WithSession("test", ""),
@@ -670,7 +670,7 @@ func TestSessionErrorHandling(t *testing.T) {
 				w.WriteHeader(http.StatusInternalServerError)
 			}
 		}()
-		
+
 		// Attempting to access session may cause issues with empty secret
 		sess := session.FromCtx(r.Context())
 		if sess != nil {
@@ -702,15 +702,15 @@ func TestSessionNew(t *testing.T) {
 	// Test that we can register the session
 	req := httptest.NewRequest("GET", "/", nil)
 	res := httptest.NewRecorder()
-	
+
 	w, r := sess.Register(res, req)
-	
+
 	// Verify session is in context
 	sessionFromCtx := session.FromCtx(r.Context())
 	if sessionFromCtx == nil {
 		t.Error("Session not found in context")
 	}
-	
+
 	// Test that we can write to the response
 	n, err := w.Write([]byte("test"))
 	if err != nil {
@@ -722,7 +722,7 @@ func TestSessionNew(t *testing.T) {
 }
 
 // Helper function to access flashHelper (since it's not exported)
-func getFlashHelper(sess *sessions.Session) func(string) string {
+func getFlashHelper(sess *session.Session) func(string) string {
 	return func(key string) string {
 		val := sess.Flashes(key)
 		if len(val) == 0 {

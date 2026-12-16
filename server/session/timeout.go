@@ -3,8 +3,6 @@ package session
 import (
 	"net/http"
 	"time"
-
-	"github.com/gorilla/sessions"
 )
 
 const lastActivityKey = "_leapkit_last_activity"
@@ -29,7 +27,7 @@ func Timeout(duration, throttle time.Duration, onExpire http.HandlerFunc) func(h
 		}
 
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			sess, ok := r.Context().Value(ctxKey).(*sessions.Session)
+			sess, ok := r.Context().Value(ctxKey).(*Session)
 			if !ok || sess == nil {
 				next.ServeHTTP(w, r)
 				return

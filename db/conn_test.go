@@ -30,7 +30,7 @@ func TestConnection(t *testing.T) {
 		createDatabases()
 
 		for _, url := range urls {
-			conFn := db.ConnectionFn(url, db.WithDriver("sqlite3"))
+			conFn := db.ConnectionFn(url, db.WithDriver(testDriverName))
 
 			conn, err := conFn()
 			if err != nil {
@@ -57,7 +57,7 @@ func TestConnection(t *testing.T) {
 		var currentConn *sql.DB
 
 		for _, url := range urls {
-			conFn := db.ConnectionFn(url, db.WithDriver("sqlite3"))
+			conFn := db.ConnectionFn(url, db.WithDriver(testDriverName))
 
 			conn, err := conFn()
 			if err != nil {
@@ -73,7 +73,7 @@ func TestConnection(t *testing.T) {
 			}
 		}
 
-		connFn := db.ConnectionFn(urls[0], db.WithDriver("sqlite3"))
+		connFn := db.ConnectionFn(urls[0], db.WithDriver(testDriverName))
 
 		conn, err := connFn()
 		if err != nil {
@@ -98,7 +98,7 @@ func TestConnection(t *testing.T) {
 				connFn := db.ConnectionFn(
 					tcase,
 
-					db.WithDriver("sqlite3"),
+					db.WithDriver(testDriverName),
 					db.Params("_cache_size", "54321"), // Applying cache size parameter to check it later.
 				)
 

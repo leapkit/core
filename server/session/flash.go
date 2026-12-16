@@ -1,20 +1,16 @@
 package session
 
-import (
-	"net/http"
-
-	"github.com/gorilla/sessions"
-)
+import "net/http"
 
 // AddFlash appends a string flash message to the session under key.
-// If key is empty, gorilla/sessions' default flash key is used.
+// If key is empty, DefaultFlashKey is used.
 // Returns ErrSessionNotFound if no session is present on r.
 func AddFlash(r *http.Request, key, msg string) error {
 	if r == nil {
 		return ErrSessionNotFound
 	}
 
-	sess, ok := r.Context().Value(ctxKey).(*sessions.Session)
+	sess, ok := r.Context().Value(ctxKey).(*Session)
 	if !ok || sess == nil {
 		return ErrSessionNotFound
 	}
@@ -29,7 +25,7 @@ func AddFlash(r *http.Request, key, msg string) error {
 }
 
 // Flash consumes and returns the first string flash message for key from the
-// session. If key is empty, gorilla/sessions' default flash key is used.
+// session. If key is empty, DefaultFlashKey is used.
 // It is nil-safe and returns "" if the request, session, or flash is missing.
 func Flash(r *http.Request, key string) string {
 	flashes := Flashes(r, key)
@@ -41,14 +37,14 @@ func Flash(r *http.Request, key string) string {
 }
 
 // Flashes consumes and returns all string flash messages for key from the
-// session. If key is empty, gorilla/sessions' default flash key is used.
+// session. If key is empty, DefaultFlashKey is used.
 // It is nil-safe and returns nil if the request, session, or flash is missing.
 func Flashes(r *http.Request, key string) []string {
 	if r == nil {
 		return nil
 	}
 
-	sess, ok := r.Context().Value(ctxKey).(*sessions.Session)
+	sess, ok := r.Context().Value(ctxKey).(*Session)
 	if !ok || sess == nil {
 		return nil
 	}
