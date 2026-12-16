@@ -60,6 +60,7 @@ func TestCreateAndDropSQLiteErrors(t *testing.T) {
 func TestCreatePostgres(t *testing.T) {
 	t.Run("creates database when missing and skips when present", func(t *testing.T) {
 		resetPGStub()
+		t.Cleanup(resetPGStub)
 
 		url := "postgres://user:pass@localhost:5432/leapkit_test"
 		if err := db.Create(url); err != nil {
@@ -83,6 +84,7 @@ func TestCreatePostgres(t *testing.T) {
 
 	t.Run("propagates query errors from the database", func(t *testing.T) {
 		resetPGStub()
+		t.Cleanup(resetPGStub)
 
 		err := db.Create("postgres://queryfail:pass@localhost:5432/leapkit_fail")
 		if err == nil || !strings.Contains(err.Error(), "connection refused") {
@@ -92,10 +94,54 @@ func TestCreatePostgres(t *testing.T) {
 
 	t.Run("propagates create database errors", func(t *testing.T) {
 		resetPGStub()
+		t.Cleanup(resetPGStub)
 
 		err := db.Create("postgres://user:pass@localhost:5432/forbidden")
 		if err == nil || !strings.Contains(err.Error(), "creating database") {
 			t.Fatalf("expected create database error, got %v", err)
+		}
+	})
+}
+
+func TestDropPostgres(t *testing.T) {
+	t.Run("drops existing database and ignores missing database", func(t *testing.T) {
+		resetPGStub()
+		t.Cleanup(resetPGStub)
+
+		pgStubAdd("leapkit_drop")
+		url := "postgres://user:pass@localhost:5432/leapkit_drop"
+		if err := db.Drop(url); err != nil {
+			t.Fatalf("drop failed: %v", err)
+		}
+		if pgStubHas("leapkit_drop") {
+			t.Fatal("expected database to be dropped")
+		}
+
+		// A second drop must hit the not-found branch without issuing DROP
+		// DATABASE again; the stub errors if DROP targets a missing database.
+		if err := db.Drop(url); err != nil {
+			t.Fatalf("expected nil dropping missing database, got %v", err)
+		}
+	})
+
+	t.Run("propagates query errors from the database", func(t *testing.T) {
+		resetPGStub()
+		t.Cleanup(resetPGStub)
+
+		err := db.Drop("postgres://queryfail:pass@localhost:5432/leapkit_drop")
+		if err == nil || !strings.Contains(err.Error(), "connection refused") {
+			t.Fatalf("expected query error, got %v", err)
+		}
+	})
+
+	t.Run("propagates drop database errors", func(t *testing.T) {
+		resetPGStub()
+		t.Cleanup(resetPGStub)
+
+		pgStubAdd("leapkit_forbid")
+		err := db.Drop("postgres://user:pass@localhost:5432/leapkit_forbid")
+		if err == nil || !strings.Contains(err.Error(), "dropping database") {
+			t.Fatalf("expected drop database error, got %v", err)
 		}
 	})
 }

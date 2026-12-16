@@ -118,8 +118,12 @@ func TestWithTestSessionPopulatesValuer(t *testing.T) {
 
 	req, sess := session.WithTestSession(req, map[string]any{"role": "admin"})
 
-	if valuer.values["flash"] == nil {
-		t.Error("expected flash helper in valuer")
+	flashFn, ok := valuer.values["flash"].(func(string) string)
+	if !ok {
+		t.Fatalf("expected flash helper in valuer, got %T", valuer.values["flash"])
+	}
+	if got := flashFn("missing"); got != "" {
+		t.Errorf("expected empty flash message, got %q", got)
 	}
 	sessionFn, ok := valuer.values["session"].(func() *session.Session)
 	if !ok {
