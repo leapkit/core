@@ -50,7 +50,7 @@ func TestRunMigrationsDir(t *testing.T) {
 		if err := os.Mkdir(nested, 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(filepath.Join(nested, "20240103000000_ignored.sql"), []byte("CREATE TABLE ignored (id INTEGER);"), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(nested, "20240103000000_nested.sql"), []byte("CREATE TABLE nested_table (id INTEGER);"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 
@@ -59,13 +59,17 @@ func TestRunMigrationsDir(t *testing.T) {
 			t.Fatalf("RunMigrationsDir failed: %v", err)
 		}
 
-		for _, table := range []string{"schema_migrations", "users", "posts", "ignored"} {
+		for _, table := range []string{"schema_migrations", "users", "posts", "nested_table"} {
 			if !tableExists(t, conn, table) {
 				t.Errorf("expected table %q to exist", table)
 			}
 		}
 
-		// Running again must be a no-op rather than re-applying migrations.
+		// Rewrite an already-recorded migration with invalid SQL. If the second
+		// run re-applied it instead of skipping the timestamp, this would fail.
+		if err := os.WriteFile(filepath.Join(dir, "20240101000000_create_users.sql"), []byte("BROKEN SQL"), 0o600); err != nil {
+			t.Fatal(err)
+		}
 		if err := db.RunMigrationsDir(dir, conn); err != nil {
 			t.Fatalf("second RunMigrationsDir failed: %v", err)
 		}
@@ -123,7 +127,23 @@ func TestRunMigrationsDir(t *testing.T) {
 }
 
 func TestRunMigrations(t *testing.T) {
-	t.Run("applies embedded migrations in order", func(t *testing.T) {
+	t.Run("applies embedded migrations and skips directories", func(t *testing.T) {
+		entries, err := migrations.FS.ReadDir(".")
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var sawMigrationNamedDir bool
+		for _, entry := range entries {
+			if entry.IsDir() && strings.HasSuffix(entry.Name(), ".sql") {
+				sawMigrationNamedDir = true
+				break
+			}
+		}
+		if !sawMigrationNamedDir {
+			t.Fatal("testdata must include a migration-named directory")
+		}
+
 		conn := openStubDB(t)
 		if err := db.RunMigrations(migrations.FS, conn); err != nil {
 			t.Fatalf("RunMigrations failed: %v", err)
@@ -134,12 +154,20 @@ func TestRunMigrations(t *testing.T) {
 				t.Errorf("expected table %q to exist", table)
 			}
 		}
-		if tableExists(t, conn, "ignored_nested") {
-			t.Error("expected embedded nested directory migrations to be skipped")
+		// The embedded FS includes a directory whose name matches the migration
+		// pattern. It must be skipped rather than treated as a migration file.
+		if tableExists(t, conn, "inside_skipped_dir") {
+			t.Error("expected embedded migration directory to be skipped")
 		}
 
 		if err := db.RunMigrations(migrations.FS, conn); err != nil {
 			t.Fatalf("second RunMigrations failed: %v", err)
+		}
+
+		// The bad migration shares a timestamp with an already-recorded
+		// migration, so it must be skipped even though its SQL is invalid.
+		if err := db.RunMigrations(badmigrations.FS, conn); err != nil {
+			t.Fatalf("already-recorded migration was re-applied: %v", err)
 		}
 	})
 

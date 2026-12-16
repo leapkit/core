@@ -205,12 +205,23 @@ func TestServeNilContext(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	serveErr := make(chan error, 1)
+	go func() {
+		serveErr <- s.Serve(nil, ln)
+	}()
+
 	if err := ln.Close(); err != nil {
 		t.Fatal(err)
 	}
 
-	if err := s.Serve(nil, ln); err == nil {
-		t.Fatal("expected error serving on closed listener")
+	select {
+	case err := <-serveErr:
+		if err == nil {
+			t.Fatal("expected error serving on closed listener")
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("timed out waiting for Serve to return after listener close")
 	}
 }
 

@@ -45,16 +45,17 @@ func TestLoggerProductionJSONOutput(t *testing.T) {
 
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/prod", nil))
+	os.Stdout = originalStdout
 
 	if err := writer.Close(); err != nil {
 		t.Fatal(err)
 	}
+	defer reader.Close()
 
 	out, err := io.ReadAll(reader)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = reader.Close()
 
 	if !strings.Contains(string(out), `"status":201`) || !strings.Contains(string(out), `"url":"/prod"`) {
 		t.Fatalf("expected JSON log entry, got %q", string(out))

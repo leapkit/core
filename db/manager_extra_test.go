@@ -60,6 +60,7 @@ func TestCreateAndDropSQLiteErrors(t *testing.T) {
 func TestCreatePostgres(t *testing.T) {
 	t.Run("creates database when missing and skips when present", func(t *testing.T) {
 		resetPGStub()
+		t.Cleanup(resetPGStub)
 
 		url := "postgres://user:pass@localhost:5432/leapkit_test"
 		if err := db.Create(url); err != nil {
@@ -83,6 +84,7 @@ func TestCreatePostgres(t *testing.T) {
 
 	t.Run("propagates query errors from the database", func(t *testing.T) {
 		resetPGStub()
+		t.Cleanup(resetPGStub)
 
 		err := db.Create("postgres://queryfail:pass@localhost:5432/leapkit_fail")
 		if err == nil || !strings.Contains(err.Error(), "connection refused") {
@@ -92,6 +94,7 @@ func TestCreatePostgres(t *testing.T) {
 
 	t.Run("propagates create database errors", func(t *testing.T) {
 		resetPGStub()
+		t.Cleanup(resetPGStub)
 
 		err := db.Create("postgres://user:pass@localhost:5432/forbidden")
 		if err == nil || !strings.Contains(err.Error(), "creating database") {

@@ -1,6 +1,9 @@
 package assets
 
 import (
+	"bytes"
+	"compress/gzip"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -203,7 +206,7 @@ func TestAssetResponseWriter(t *testing.T) {
 		}
 	})
 
-	t.Run("close on gzipped response without body writes gzip stream", func(t *testing.T) {
+	t.Run("close on gzipped response without body writes empty gzip stream", func(t *testing.T) {
 		rec := httptest.NewRecorder()
 		a := &assetResponseWriter{
 			w:            rec,
@@ -217,8 +220,19 @@ func TestAssetResponseWriter(t *testing.T) {
 		if got := rec.Header().Get("Content-Encoding"); got != "gzip" {
 			t.Errorf("expected gzip encoding, got %q", got)
 		}
-		if rec.Body.Len() == 0 {
-			t.Error("expected gzip stream to be written on close")
+
+		zr, err := gzip.NewReader(bytes.NewReader(rec.Body.Bytes()))
+		if err != nil {
+			t.Fatalf("expected a valid gzip stream: %v", err)
+		}
+		defer zr.Close()
+
+		body, err := io.ReadAll(zr)
+		if err != nil {
+			t.Fatalf("failed reading gzip stream: %v", err)
+		}
+		if len(body) != 0 {
+			t.Errorf("expected empty response body, got %q", body)
 		}
 	})
 

@@ -96,8 +96,13 @@ func (c *pgStubConn) ExecContext(_ context.Context, query string, _ []driver.Nam
 		}
 
 		pgStub.Lock()
+		defer pgStub.Unlock()
+
+		if pgStub.databases[name] {
+			return nil, fmt.Errorf("pg stub: database %q already exists", name)
+		}
+
 		pgStub.databases[name] = true
-		pgStub.Unlock()
 		return driver.RowsAffected(1), nil
 	case strings.HasPrefix(upper, "DROP DATABASE "):
 		name := strings.TrimSpace(q[len("DROP DATABASE "):])

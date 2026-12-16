@@ -13,7 +13,14 @@ func unsetEnv(t *testing.T, keys ...string) {
 	t.Helper()
 
 	for _, key := range keys {
-		t.Cleanup(func() { _ = os.Unsetenv(key) })
+		previous, existed := os.LookupEnv(key)
+		t.Cleanup(func() {
+			if existed {
+				_ = os.Setenv(key, previous)
+				return
+			}
+			_ = os.Unsetenv(key)
+		})
 		_ = os.Unsetenv(key)
 	}
 }
@@ -37,14 +44,7 @@ func TestLoadDefaultFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wd, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chdir(dir); err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = os.Chdir(wd) }()
+	t.Chdir(dir)
 
 	if err := env.Load(); err != nil {
 		t.Fatalf("env.Load() failed: %v", err)

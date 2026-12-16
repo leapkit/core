@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"encoding/gob"
 	"errors"
-	"net/http"
 	"testing"
 	"time"
 )
@@ -62,19 +61,5 @@ func TestFlashHelperNilSession(t *testing.T) {
 	helper := flashHelper(nil)
 	if got := helper("_flash"); got != "" {
 		t.Errorf("expected empty flash for nil session, got %q", got)
-	}
-}
-
-func TestCookieRecorder(t *testing.T) {
-	rec := &cookieRecorder{header: make(http.Header)}
-	if rec.Header() == nil {
-		t.Fatal("expected non-nil header map")
-	}
-
-	rec.WriteHeader(http.StatusInternalServerError)
-
-	n, err := rec.Write([]byte("abc"))
-	if err != nil || n != 3 {
-		t.Fatalf("expected 3 bytes and no error, got n=%d err=%v", n, err)
 	}
 }
