@@ -109,6 +109,10 @@ func (c *stubConn) exec(query string, args []driver.NamedValue) (driver.Result, 
 			return nil, fmt.Errorf("stub driver: unexpected insert into %s", table)
 		}
 
+		if strings.Contains(c.dsn, "insert_fail") {
+			return nil, fmt.Errorf("stub driver: simulated insert failure")
+		}
+
 		if len(args) == 0 {
 			return nil, fmt.Errorf("stub driver: insert into %s without arguments", table)
 		}
