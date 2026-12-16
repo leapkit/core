@@ -79,7 +79,7 @@ func WithAssets(embedded fs.FS, servingPath string) Option {
 
 func WithErrorMessage(status int, message string) Option {
 	return func(m *mux) {
-		errorMessageMap[status] = message
+		m.errorMessages[status] = message
 	}
 }
 

@@ -11,9 +11,10 @@ import (
 // It also captures the HTTP status code and implements the http.Flusher and http.Hijacker interfaces.
 type Writer struct {
 	http.ResponseWriter
-	Status  int
-	Request *http.Request
-	OnError func(w http.ResponseWriter, r *http.Request, status int, err error)
+	Status        int
+	Request       *http.Request
+	OnError       func(w http.ResponseWriter, r *http.Request, status int, err error)
+	ErrorMessages map[int]string
 }
 
 // Unwrap returns the underlying http.ResponseWriter.

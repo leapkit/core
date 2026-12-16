@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"slices"
@@ -43,6 +44,7 @@ type mux struct {
 	port string
 
 	errorHandler    ErrorHandler
+	errorMessages   map[int]string
 	timeoutsSet     bool
 	readTimeout     time.Duration
 	writeTimeout    time.Duration
@@ -60,8 +62,9 @@ func New(options ...Option) *mux {
 			rootSet:    new(bool),
 		},
 
-		host: "0.0.0.0",
-		port: "3000",
+		host:          "0.0.0.0",
+		port:          "3000",
+		errorMessages: maps.Clone(errorMessageMap),
 	}
 
 	for _, option := range options {
@@ -96,6 +99,7 @@ func (s *mux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		ResponseWriter: w,
 		Request:        r,
 		OnError:        s.errorHandler,
+		ErrorMessages:  s.errorMessages,
 	}
 
 	s.router.mux.ServeHTTP(rw, r)

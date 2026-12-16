@@ -151,6 +151,34 @@ func TestWithAssets(t *testing.T) {
 	}
 }
 
+func TestWithErrorMessageIsPerServer(t *testing.T) {
+	custom := server.New(
+		server.WithErrorMessage(http.StatusNotFound, "custom not found"),
+	)
+	standard := server.New()
+
+	rec := httptest.NewRecorder()
+	custom.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/missing", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 from custom server, got %d", rec.Code)
+	}
+	if rec.Body.String() != "custom not found" {
+		t.Errorf("unexpected custom server body: %q", rec.Body.String())
+	}
+
+	rec = httptest.NewRecorder()
+	standard.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/missing", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 from standard server, got %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "Something went wrong") {
+		t.Errorf("expected default error page, got %q", rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), "custom not found") {
+		t.Errorf("custom error message leaked into another server: %q", rec.Body.String())
+	}
+}
+
 func TestValuer(t *testing.T) {
 	if got := server.Valuer(context.Background()); got != nil {
 		t.Fatalf("expected nil valuer outside request, got %v", got)

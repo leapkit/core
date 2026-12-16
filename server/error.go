@@ -84,7 +84,12 @@ func Error(w http.ResponseWriter, err error, HTTPStatus int) {
 
 	slog.Error(err.Error(), "status", HTTPStatus)
 
-	content := []byte(cmp.Or(errorMessageMap[HTTPStatus], err.Error()))
+	messages := errorMessageMap
+	if custom := findErrorMessages(w); custom != nil {
+		messages = custom
+	}
+
+	content := []byte(cmp.Or(messages[HTTPStatus], err.Error()))
 
 	h := w.Header()
 	h.Del("Content-Length")
@@ -109,6 +114,22 @@ func findErrorHandler(w http.ResponseWriter) (ErrorHandler, *http.Request) {
 	}
 
 	return nil, nil
+}
+
+func findErrorMessages(w http.ResponseWriter) map[int]string {
+	for cur := w; cur != nil; {
+		if rw, ok := cur.(*response.Writer); ok && rw.ErrorMessages != nil {
+			return rw.ErrorMessages
+		}
+
+		u, ok := cur.(interface{ Unwrap() http.ResponseWriter })
+		if !ok {
+			break
+		}
+		cur = u.Unwrap()
+	}
+
+	return nil
 }
 
 // Errorf is a convenient function to write an HTTP error response with a formatted message

@@ -1,6 +1,9 @@
 package server
 
 import (
+	"errors"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 )
@@ -26,4 +29,20 @@ func TestErrorTemplateFallbacks(t *testing.T) {
 			t.Fatalf("expected template execute error, got %q", got)
 		}
 	})
+}
+
+func TestErrorUsesDefaultMessageForPlainWriter(t *testing.T) {
+	rec := httptest.NewRecorder()
+
+	Error(rec, errors.New("plain writer error"), http.StatusNotFound)
+
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("expected 404, got %d", rec.Code)
+	}
+	if body := rec.Body.String(); !strings.Contains(body, "Something went wrong") {
+		t.Errorf("expected default 404 page, got %q", body)
+	}
+	if body := rec.Body.String(); strings.Contains(body, "plain writer error") {
+		t.Errorf("expected default message instead of raw error, got %q", body)
+	}
 }
