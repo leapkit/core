@@ -29,7 +29,7 @@
 - Form validation system
 - HTTP request form processing
 
-### Tools (`tools/`)
+### Environment (`env/`)
 - Environment variable loading utilities
 
 ## 🎯 Purpose
@@ -44,10 +44,12 @@ This library serves as a foundational component for the Leapkit ecosystem - a Go
 
 ## 📦 Dependencies
 
-The project uses minimal, well-established dependencies:
+The project uses a single external dependency:
 - **Plush**: For templating (from Buffalo ecosystem)
-- **Gorilla Sessions**: For session management
-- **SQLite3**: For database support
+
+Sessions are implemented in-house with signed cookies (`server/session`), and
+database drivers are supplied by the application (for example
+`github.com/mattn/go-sqlite3` or `github.com/lib/pq`), not bundled here.
 
 ## 📄 License
 

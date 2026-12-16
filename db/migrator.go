@@ -13,7 +13,7 @@ func NewMigrator(db *sql.DB) *Migrator {
 	return &Migrator{db: db}
 }
 
-// Setup the sqlite database to be ready to have the migrations inside.
+// Setup prepares the database to track the migrations inside.
 func (m *Migrator) Setup() error {
 	_, err := m.db.Exec("CREATE TABLE IF NOT EXISTS schema_migrations (timestamp TEXT);")
 	if err != nil {

@@ -124,7 +124,7 @@ import (
     "fmt"
     "net/http"
 
-    "github.com/gorilla/sessions"
+    "github.com/gobuffalo/plush/v5"
 
     "go.leapkit.dev/core/server"
 )

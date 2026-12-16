@@ -4,7 +4,6 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/gorilla/sessions"
 	"go.leapkit.dev/core/server/internal/response"
 )
 
@@ -14,7 +13,7 @@ import (
 type saver struct {
 	*response.Writer
 	req   *http.Request
-	store *sessions.Session
+	store *Session
 	moot  sync.Mutex
 }
 

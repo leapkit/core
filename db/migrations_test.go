@@ -5,13 +5,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	_ "github.com/mattn/go-sqlite3"
 	"go.leapkit.dev/core/db"
 )
 
 func TestSetup(t *testing.T) {
 	td := t.TempDir()
-	conn, err := sql.Open("sqlite3", filepath.Join(td, "database.db"))
+	conn, err := sql.Open(testDriverName, filepath.Join(td, "database.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +44,7 @@ func TestSetup(t *testing.T) {
 func TestRun(t *testing.T) {
 	t.Run("migration not found", func(t *testing.T) {
 		td := t.TempDir()
-		conn, err := sql.Open("sqlite3", filepath.Join(td, "database.db"))
+		conn, err := sql.Open(testDriverName, filepath.Join(td, "database.db"))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -71,7 +70,7 @@ func TestRun(t *testing.T) {
 
 	t.Run("migration found", func(t *testing.T) {
 		td := t.TempDir()
-		conn, err := sql.Open("sqlite3", filepath.Join(td, "database.db"))
+		conn, err := sql.Open(testDriverName, filepath.Join(td, "database.db"))
 		if err != nil {
 			t.Fatal(err)
 		}
