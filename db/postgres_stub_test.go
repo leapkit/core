@@ -34,6 +34,13 @@ func pgStubHas(name string) bool {
 	return pgStub.databases[name]
 }
 
+func pgStubAdd(name string) {
+	pgStub.Lock()
+	defer pgStub.Unlock()
+
+	pgStub.databases[name] = true
+}
+
 type pgStubDriver struct{}
 
 func (*pgStubDriver) Open(dsn string) (driver.Conn, error) {
@@ -108,8 +115,16 @@ func (c *pgStubConn) ExecContext(_ context.Context, query string, _ []driver.Nam
 		name := strings.TrimSpace(q[len("DROP DATABASE "):])
 
 		pgStub.Lock()
+		defer pgStub.Unlock()
+
+		if !pgStub.databases[name] {
+			return nil, fmt.Errorf("pg stub: database %q does not exist", name)
+		}
+		if strings.Contains(strings.ToLower(name), "forbid") {
+			return nil, fmt.Errorf("pg stub: permission denied")
+		}
+
 		delete(pgStub.databases, name)
-		pgStub.Unlock()
 		return driver.RowsAffected(1), nil
 	}
 

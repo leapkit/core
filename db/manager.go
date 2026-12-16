@@ -3,7 +3,6 @@
 package db
 
 import (
-	"cmp"
 	"database/sql"
 	"fmt"
 	"net/url"
@@ -101,19 +100,22 @@ func dropSQLite(conURL string) error {
 
 func dropPostgres(conURL string) error {
 	matches := postgresURLExp.FindStringSubmatch(conURL)
-	if len(matches) != 3 || matches[1] == "" {
+	if len(matches) != 6 {
 		return fmt.Errorf("invalid database URL: %s", conURL)
 	}
 
-	db, err := sql.Open("postgres", matches[1])
+	dsn := fmt.Sprintf(
+		"postgres://%s:%s@%s:%s/postgres?sslmode=disable",
+		matches[1], matches[2], matches[3], matches[4],
+	)
+
+	db, err := sql.Open("postgres", dsn)
 	if err != nil {
 		return fmt.Errorf("connecting to database: %w", err)
 	}
 
-	dbName := cmp.Or(matches[2], "postgres")
-
 	var dbexists int
-	row := db.QueryRow("SELECT COUNT(datname) FROM pg_database WHERE datname ilike $1", dbName)
+	row := db.QueryRow("SELECT COUNT(datname) FROM pg_database WHERE datname ilike $1", matches[5])
 	err = row.Scan(&dbexists)
 	if err != nil {
 		return err
@@ -123,7 +125,7 @@ func dropPostgres(conURL string) error {
 		return nil
 	}
 
-	_, err = db.Exec(fmt.Sprintf("DROP DATABASE %s", dbName))
+	_, err = db.Exec(fmt.Sprintf("DROP DATABASE %s", matches[5]))
 	if err != nil {
 		return fmt.Errorf("dropping database: %w", err)
 	}
