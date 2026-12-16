@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"mime/multipart"
 	"net/url"
 	"regexp"
 	"slices"
@@ -201,6 +202,34 @@ func WithinOptions(options []string, message ...string) ValidatorFn {
 
 		return nil
 	}
+}
+
+// OneOf validates that each value is one of the allowed strings.
+func OneOf(allowed ...string) ValidatorFn {
+	return WithinOptions(allowed)
+}
+
+// FileRequired checks that a multipart file upload is present and non-empty.
+func FileRequired(fh *multipart.FileHeader, message ...string) error {
+	if fh == nil || fh.Filename == "" || fh.Size == 0 {
+		return newError("File is required.", message...)
+	}
+
+	return nil
+}
+
+// FileMaxSize checks that a multipart file upload does not exceed maxBytes.
+// It returns nil if fh is nil; combine with FileRequired when a file is mandatory.
+func FileMaxSize(fh *multipart.FileHeader, maxBytes int64, message ...string) error {
+	if fh == nil {
+		return nil
+	}
+
+	if fh.Size > maxBytes {
+		return newError(fmt.Sprintf("File size exceeds maximum allowed (%d bytes).", maxBytes), message...)
+	}
+
+	return nil
 }
 
 // TimeEqualTo function validates that the values are equal an specific time.

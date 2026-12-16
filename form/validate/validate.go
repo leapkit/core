@@ -48,6 +48,20 @@ func (v fieldValidations) Validate(form url.Values) Errors {
 // Errors is a convenience field to map the form field name to the error message.
 type Errors map[string][]error
 
+// NewErrors returns an initialized, empty Errors map.
+func NewErrors() Errors {
+	return make(Errors)
+}
+
+// Add appends err to field's error list. If err is nil, Add is a no-op.
+func (ee Errors) Add(field string, err error) {
+	if err == nil {
+		return
+	}
+
+	ee[field] = append(ee[field], err)
+}
+
 func (ee Errors) HasAny() bool {
 	return len(ee) > 0
 }

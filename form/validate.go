@@ -14,7 +14,10 @@ type validator interface {
 }
 
 func Validate(req *http.Request, rules validator) validate.Errors {
-	// Validate validates the form values with the passed rules.
+	// Parse form values automatically if not already parsed.
+	if req.Form == nil {
+		_ = req.ParseForm()
+	}
 
 	return rules.Validate(req.Form)
 }

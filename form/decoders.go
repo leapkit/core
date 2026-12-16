@@ -12,33 +12,33 @@ import (
 var (
 	mu sync.Mutex
 
+	defaultTimeLayouts = []string{
+		time.Layout,
+		time.ANSIC,
+		time.UnixDate,
+		time.RubyDate,
+		time.RFC822,
+		time.RFC822Z,
+		time.RFC850,
+		time.RFC1123,
+		time.RFC1123Z,
+		time.RFC3339,
+		time.RFC3339Nano,
+		time.Kitchen,
+		time.Stamp,
+		time.StampMilli,
+		time.StampMicro,
+		time.StampNano,
+		time.DateTime,
+		time.DateOnly,
+		time.TimeOnly,
+	}
+
 	// customDecoders holds custom decoders for specific types.
 	// The default map includes a decoder for time.Time.
 	customDecoders = map[reflect.Type]func(string) (any, error){
 		reflect.TypeFor[time.Time](): func(value string) (any, error) {
-			layouts := []string{
-				time.Layout,
-				time.ANSIC,
-				time.UnixDate,
-				time.RubyDate,
-				time.RFC822,
-				time.RFC822Z,
-				time.RFC850,
-				time.RFC1123,
-				time.RFC1123Z,
-				time.RFC3339,
-				time.RFC3339Nano,
-				time.Kitchen,
-				time.Stamp,
-				time.StampMilli,
-				time.StampMicro,
-				time.StampNano,
-				time.DateTime,
-				time.DateOnly,
-				time.TimeOnly,
-			}
-
-			for _, l := range layouts {
+			for _, l := range defaultTimeLayouts {
 				t, err := time.Parse(l, value)
 				if err != nil {
 					continue
