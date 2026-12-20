@@ -38,6 +38,7 @@ type stubState struct {
 	moot       sync.Mutex
 	tables     map[string]bool
 	migrations map[string]bool
+	txBegins   int
 }
 
 var (
@@ -73,7 +74,65 @@ func (c *stubConn) Prepare(query string) (driver.Stmt, error) {
 func (c *stubConn) Close() error { return nil }
 
 func (c *stubConn) Begin() (driver.Tx, error) {
-	return nil, fmt.Errorf("stub driver: transactions are not supported")
+	if strings.Contains(c.dsn, "begin_fail") {
+		return nil, fmt.Errorf("stub driver: simulated begin failure")
+	}
+
+	c.state.moot.Lock()
+	defer c.state.moot.Unlock()
+
+	c.state.txBegins++
+
+	tablesSnap := make(map[string]bool, len(c.state.tables))
+	for k, v := range c.state.tables {
+		tablesSnap[k] = v
+	}
+	migrationsSnap := make(map[string]bool, len(c.state.migrations))
+	for k, v := range c.state.migrations {
+		migrationsSnap[k] = v
+	}
+
+	return &stubTx{
+		conn:       c,
+		tables:     tablesSnap,
+		migrations: migrationsSnap,
+	}, nil
+}
+
+type stubTx struct {
+	conn       *stubConn
+	tables     map[string]bool
+	migrations map[string]bool
+	done       bool
+}
+
+func (t *stubTx) Commit() error {
+	if t.done {
+		return nil
+	}
+	t.done = true
+	if strings.Contains(t.conn.dsn, "commit_fail") {
+		t.restore()
+		return fmt.Errorf("stub driver: simulated commit failure")
+	}
+	return nil
+}
+
+func (t *stubTx) Rollback() error {
+	if t.done {
+		return nil
+	}
+	t.done = true
+	t.restore()
+	return nil
+}
+
+func (t *stubTx) restore() {
+	t.conn.state.moot.Lock()
+	defer t.conn.state.moot.Unlock()
+
+	t.conn.state.tables = t.tables
+	t.conn.state.migrations = t.migrations
 }
 
 func (c *stubConn) Ping(ctx context.Context) error { return nil }

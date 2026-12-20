@@ -253,5 +253,100 @@ func TestMigratorErrors(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), "simulated insert failure") {
 			t.Fatalf("expected insert failure, got %v", err)
 		}
+		if tableExists(t, conn, "recorded") {
+			t.Fatal("expected table creation to roll back when recording migration fails")
+		}
+	})
+
+	t.Run("Run rolls back on begin and commit failures", func(t *testing.T) {
+		beginConn, err := sql.Open(testDriverName, filepath.Join(t.TempDir(), "begin_fail.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = beginConn.Close() })
+
+		migrator := db.NewMigrator(beginConn)
+		if err := migrator.Setup(); err != nil {
+			t.Fatal(err)
+		}
+		if err := migrator.Run("20240101000000", "begin", "CREATE TABLE t1 (id INTEGER);"); err == nil || !strings.Contains(err.Error(), "error starting migration transaction") {
+			t.Fatalf("expected begin failure, got %v", err)
+		}
+
+		commitConn, err := sql.Open(testDriverName, filepath.Join(t.TempDir(), "commit_fail.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = commitConn.Close() })
+
+		migrator = db.NewMigrator(commitConn)
+		if err := migrator.Setup(); err != nil {
+			t.Fatal(err)
+		}
+		if err := migrator.Run("20240101000000", "commit", "CREATE TABLE t2 (id INTEGER);"); err == nil || !strings.Contains(err.Error(), "error committing migration") {
+			t.Fatalf("expected commit failure, got %v", err)
+		}
+		if tableExists(t, commitConn, "t2") {
+			t.Fatal("expected table creation to roll back on commit failure")
+		}
+	})
+
+	t.Run("Run honors leading -- no-transaction directive", func(t *testing.T) {
+		dsn := filepath.Join(t.TempDir(), "notx.db")
+		conn, err := sql.Open(testDriverName, dsn)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = conn.Close() })
+
+		migrator := db.NewMigrator(conn)
+		if err := migrator.Setup(); err != nil {
+			t.Fatal(err)
+		}
+
+		sqlWithDirective := "-- rebuild table without a transaction\n-- no-transaction\nCREATE TABLE notx_table (id INTEGER);"
+		if err := migrator.Run("20240101000000", "notx", sqlWithDirective); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if !tableExists(t, conn, "notx_table") {
+			t.Fatal("expected notx_table to exist")
+		}
+		if got := stubStateFor(dsn).txBegins; got != 0 {
+			t.Fatalf("expected 0 transactions for -- no-transaction migration, got %d", got)
+		}
+
+		// A comment after SQL does not disable the transaction.
+		sqlLateComment := "CREATE TABLE tx_table (id INTEGER);\n-- no-transaction"
+		if err := migrator.Run("20240102000000", "tx", sqlLateComment); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if got := stubStateFor(dsn).txBegins; got != 1 {
+			t.Fatalf("expected 1 transaction when directive appears after SQL, got %d", got)
+		}
+	})
+
+	t.Run("Run returns errors in -- no-transaction mode", func(t *testing.T) {
+		conn := openStubDB(t)
+		migrator := db.NewMigrator(conn)
+		if err := migrator.Setup(); err != nil {
+			t.Fatal(err)
+		}
+		if err := migrator.Run("20240101000000", "notx_broken", "-- no-transaction\nBROKEN SQL"); err == nil || !strings.Contains(err.Error(), "error running migration") {
+			t.Fatalf("expected migration error, got %v", err)
+		}
+
+		failConn, err := sql.Open(testDriverName, filepath.Join(t.TempDir(), "notx_insert_fail.db"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = failConn.Close() })
+
+		migrator = db.NewMigrator(failConn)
+		if err := migrator.Setup(); err != nil {
+			t.Fatal(err)
+		}
+		if err := migrator.Run("20240101000000", "notx_record", "--no-transaction\nCREATE TABLE notx_rec (id INTEGER);"); err == nil || !strings.Contains(err.Error(), "simulated insert failure") {
+			t.Fatalf("expected insert failure, got %v", err)
+		}
 	})
 }
