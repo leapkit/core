@@ -2,8 +2,8 @@ package db
 
 import (
 	"database/sql"
-	"embed"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -35,32 +35,34 @@ func RunMigrationsDir(dir string, conn *sql.DB) error {
 	})
 }
 
-// RunMigrations by checking in the migrations database
-// table, each of the adapters take care of this.
-func RunMigrations(fs embed.FS, conn *sql.DB) error {
-	dir, err := fs.ReadDir(".")
-	if err != nil {
-		return fmt.Errorf("error reading migrations directory: %w", err)
-	}
-
+// RunMigrations walks fsys and applies any pending SQL migration files
+// to the database. It accepts any io/fs.FS (including embed.FS and fs.Sub).
+func RunMigrations(fsys fs.FS, conn *sql.DB) error {
 	migrator := NewMigrator(conn)
-	err = migrator.Setup()
+	err := migrator.Setup()
 	if err != nil {
 		return fmt.Errorf("error setting up migrations: %w", err)
 	}
 
-	for _, v := range dir {
-		if v.IsDir() {
-			continue
-		}
-
-		err := process(migrator, v.Name(), fs.ReadFile)
-		if err != nil {
-			return fmt.Errorf("error processing migration %s: %w", v.Name(), err)
-		}
+	readFile := func(name string) ([]byte, error) {
+		return fs.ReadFile(fsys, name)
 	}
 
-	return nil
+	return fs.WalkDir(fsys, ".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return fmt.Errorf("error reading migrations directory: %w", err)
+		}
+
+		if d.IsDir() {
+			return nil
+		}
+
+		if err := process(migrator, path, readFile); err != nil {
+			return fmt.Errorf("error processing migration %s: %w", path, err)
+		}
+
+		return nil
+	})
 }
 
 // process applies a single migration file to the database.
