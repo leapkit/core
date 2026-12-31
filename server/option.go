@@ -12,13 +12,13 @@ import (
 	"go.leapkit.dev/core/server/session"
 )
 
-// Option for the server
-type Option func(*mux)
+// Option configures a Server.
+type Option func(*Server)
 
 // WithHost allows to specify the host to run the server at
 // if not specified it defaults to 0.0.0.0
 func WithHost(host string) Option {
-	return func(s *mux) {
+	return func(s *Server) {
 		s.host = host
 	}
 }
@@ -26,7 +26,7 @@ func WithHost(host string) Option {
 // WithPort allows to specify the port to run the server at
 // when not specified it defaults to 3000
 func WithPort(port string) Option {
-	return func(s *mux) {
+	return func(s *Server) {
 		s.port = port
 	}
 }
@@ -34,7 +34,7 @@ func WithPort(port string) Option {
 // WithSession allows to set the session within the application.
 func WithSession(secret, name string, options ...session.Option) Option {
 	sw := session.New(secret, name, options...)
-	return func(m *mux) {
+	return func(m *Server) {
 		m.Use(func(h http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w, r = sw.Register(w, r)
@@ -52,7 +52,7 @@ func WithSession(secret, name string, options ...session.Option) Option {
 // assets efficiently.
 func WithAssets(embedded fs.FS, servingPath string) Option {
 	manager := assets.NewManager(embedded, servingPath)
-	return func(m *mux) {
+	return func(m *Server) {
 		m.Use(func(h http.Handler) http.Handler {
 			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				// retrieving the valuer from the context
@@ -80,7 +80,7 @@ func WithAssets(embedded fs.FS, servingPath string) Option {
 }
 
 func WithErrorMessage(status int, message string) Option {
-	return func(m *mux) {
+	return func(m *Server) {
 		m.errorMessages[status] = message
 	}
 }
@@ -88,7 +88,7 @@ func WithErrorMessage(status int, message string) Option {
 // WithErrorHandler configures a custom error handler invoked by server.Error
 // and server.Errorf for requests served by this server.
 func WithErrorHandler(fn ErrorHandler) Option {
-	return func(m *mux) {
+	return func(m *Server) {
 		m.errorHandler = fn
 	}
 }
@@ -96,7 +96,7 @@ func WithErrorHandler(fn ErrorHandler) Option {
 // WithTimeouts configures ReadTimeout, WriteTimeout, and IdleTimeout on the
 // underlying http.Server used by ListenAndServe and Serve.
 func WithTimeouts(read, write, idle time.Duration) Option {
-	return func(m *mux) {
+	return func(m *Server) {
 		m.readTimeout = read
 		m.writeTimeout = write
 		m.idleTimeout = idle
@@ -107,7 +107,7 @@ func WithTimeouts(read, write, idle time.Duration) Option {
 // WithShutdownTimeout configures the maximum duration ListenAndServe and Serve
 // wait for active connections to drain when ctx is cancelled.
 func WithShutdownTimeout(d time.Duration) Option {
-	return func(m *mux) {
+	return func(m *Server) {
 		m.shutdownTimeout = d
 	}
 }
@@ -115,7 +115,7 @@ func WithShutdownTimeout(d time.Duration) Option {
 // WithServices attaches the given Services container to the server's router
 // so all registered services are available on every request context.
 func WithServices(s *Services) Option {
-	return func(m *mux) {
+	return func(m *Server) {
 		if s != nil {
 			s.Attach(m.router)
 		}
@@ -125,7 +125,7 @@ func WithServices(s *Services) Option {
 // WithLogger configures the logger used by the server's request logger,
 // panic recoverer, and server.Error. When not set, slog.Default() is used.
 func WithLogger(l *slog.Logger) Option {
-	return func(m *mux) {
+	return func(m *Server) {
 		m.logger = l
 	}
 }
