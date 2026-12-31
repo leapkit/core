@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
-	"log/slog"
 	"net/http"
 	"strings"
 
@@ -82,7 +81,7 @@ func Error(w http.ResponseWriter, err error, HTTPStatus int) {
 		return
 	}
 
-	slog.Error(err.Error(), "status", HTTPStatus)
+	findLogger(w).Error(err.Error(), "status", HTTPStatus)
 
 	messages := errorMessageMap
 	if custom := findErrorMessages(w); custom != nil {

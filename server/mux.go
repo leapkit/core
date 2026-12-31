@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"net"
 	"net/http"
@@ -45,6 +46,7 @@ type mux struct {
 
 	errorHandler    ErrorHandler
 	errorMessages   map[int]string
+	logger          *slog.Logger
 	timeoutsSet     bool
 	readTimeout     time.Duration
 	writeTimeout    time.Duration
@@ -100,6 +102,7 @@ func (s *mux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Request:        r,
 		OnError:        s.errorHandler,
 		ErrorMessages:  s.errorMessages,
+		Logger:         s.logger,
 	}
 
 	s.router.mux.ServeHTTP(rw, r)

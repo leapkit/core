@@ -3,6 +3,7 @@ package response
 import (
 	"bufio"
 	"errors"
+	"log/slog"
 	"net"
 	"net/http"
 )
@@ -15,6 +16,7 @@ type Writer struct {
 	Request       *http.Request
 	OnError       func(w http.ResponseWriter, r *http.Request, status int, err error)
 	ErrorMessages map[int]string
+	Logger        *slog.Logger
 }
 
 // Unwrap returns the underlying http.ResponseWriter.

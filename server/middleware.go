@@ -36,12 +36,6 @@ func requestID(next http.Handler) http.Handler {
 // logger is a middleware that logs the request method and URL
 // and the time it took to process the request.
 func logger(next http.Handler) http.Handler {
-	logger := slog.Default()
-	if os.Getenv("GO_ENV") == "production" {
-		// Using json logger in production
-		logger = slog.New(slog.NewJSONHandler(os.Stdout, nil))
-	}
-
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
 
@@ -58,7 +52,7 @@ func logger(next http.Handler) http.Handler {
 				logLevel = slog.LevelError
 			}
 
-			logger.Log(r.Context(), logLevel, "", "method", r.Method, "status", status, "url", r.URL.Path, "took", time.Since(start))
+			findLogger(lw).Log(r.Context(), logLevel, "", "method", r.Method, "status", status, "url", r.URL.Path, "took", time.Since(start))
 		}()
 
 		next.ServeHTTP(lw, r)
@@ -71,7 +65,7 @@ func recoverer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if err := recover(); err != nil {
-				slog.Error("panic", "error", err, "method", r.Method, "url", r.URL.Path)
+				findLogger(w).ErrorContext(r.Context(), "panic", "error", err, "method", r.Method, "url", r.URL.Path)
 
 				if cmp.Or(os.Getenv("GO_ENV"), "development") == "development" {
 					fmt.Fprintln(os.Stderr, err)
@@ -84,4 +78,20 @@ func recoverer(next http.Handler) http.Handler {
 
 		next.ServeHTTP(w, r)
 	})
+}
+
+func findLogger(w http.ResponseWriter) *slog.Logger {
+	for cur := w; cur != nil; {
+		if rw, ok := cur.(*response.Writer); ok && rw.Logger != nil {
+			return rw.Logger
+		}
+
+		u, ok := cur.(interface{ Unwrap() http.ResponseWriter })
+		if !ok {
+			break
+		}
+		cur = u.Unwrap()
+	}
+
+	return slog.Default()
 }
