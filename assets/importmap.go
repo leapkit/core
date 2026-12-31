@@ -10,7 +10,7 @@ import (
 	"strings"
 )
 
-func (m *manager) ImportMap() (template.HTML, error) {
+func (m *Manager) ImportMap() (template.HTML, error) {
 	f, err := m.Open("importmap.json")
 	if os.IsNotExist(err) {
 		return "", nil
@@ -89,7 +89,7 @@ func (m *manager) ImportMap() (template.HTML, error) {
 
 // addServingPath adds the serving path prefix to a scope key
 // e.g., "vendor/@org/package@1.2.3/" -> "/assets/vendor/@org/package@1.2.3/"
-func (m *manager) addServingPath(scopeKey string) string {
+func (m *Manager) addServingPath(scopeKey string) string {
 	// Clean up the scope key
 	scopeKey = strings.TrimPrefix(scopeKey, "/")
 	scopeKey = strings.TrimSuffix(scopeKey, "/")

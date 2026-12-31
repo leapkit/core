@@ -10,7 +10,8 @@ import (
 	"sync"
 )
 
-type manager struct {
+// Manager serves static assets, computes fingerprinted paths, and renders import maps.
+type Manager struct {
 	embedded fs.FS
 
 	servingPath string
@@ -20,8 +21,8 @@ type manager struct {
 	hashToFile map[string]string
 }
 
-// NewManager returns a new manager that wraps the given fs.FS.
-func NewManager(embedded fs.FS, servingPath string) *manager {
+// NewManager returns a new Manager that wraps the given fs.FS.
+func NewManager(embedded fs.FS, servingPath string) *Manager {
 	servingPath = path.Clean(servingPath)
 	if servingPath == "." {
 		servingPath = "/"
@@ -34,7 +35,7 @@ func NewManager(embedded fs.FS, servingPath string) *manager {
 		servingPath = "/" + servingPath + "/"
 	}
 
-	return &manager{
+	return &Manager{
 		embedded:    embedded,
 		servingPath: servingPath,
 		fileToHash:  map[string]string{},

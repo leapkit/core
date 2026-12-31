@@ -7,8 +7,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/gobuffalo/plush/v5"
-
 	"go.leapkit.dev/core/server"
 	"go.leapkit.dev/core/server/session"
 )
@@ -70,10 +68,10 @@ func Test_Session_Setup(t *testing.T) {
 		})
 
 		rg.HandleFunc("GET /render/{$}", func(w http.ResponseWriter, r *http.Request) {
-			valuer := r.Context().Value("valuer").(interface{ Values() map[string]any })
-			result, _ := plush.Render(`<%= flash("_flash") %>`, plush.NewContextWith(valuer.Values()))
+			values := server.Valuer(r.Context()).Values()
+			flashFn := values["flash"].(func(string) string)
 
-			w.Write([]byte(result))
+			w.Write([]byte(flashFn("_flash")))
 		})
 	})
 
@@ -373,19 +371,18 @@ func TestAddHelpers(t *testing.T) {
 		server.WithSession("test", "secret"),
 	)
 
-	var rendererValues map[string]any
+	var valuerValues map[string]any
 
-	// Mock renderer that captures set values
-	mockRenderer := &mockRenderer{values: make(map[string]any)}
+	// Mock valuer that captures set values
+	mv := &mockValuer{values: make(map[string]any)}
 
 	s.Use(func(h http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			// Add mock renderer to context
-			ctx := context.WithValue(req.Context(), "renderer", mockRenderer)
+			ctx := context.WithValue(req.Context(), "valuer", mv)
 			req = req.WithContext(ctx)
 
 			h.ServeHTTP(w, req)
-			rendererValues = mockRenderer.values
+			valuerValues = mv.values
 		})
 	})
 
@@ -406,16 +403,16 @@ func TestAddHelpers(t *testing.T) {
 	}
 
 	// Check that helpers were added
-	if rendererValues["flash"] == nil {
-		t.Error("Flash helper was not added to renderer")
+	if valuerValues["flash"] == nil {
+		t.Error("Flash helper was not added to valuer")
 	}
 
-	if rendererValues["session"] == nil {
-		t.Error("Session helper was not added to renderer")
+	if valuerValues["session"] == nil {
+		t.Error("Session helper was not added to valuer")
 	}
 
 	// Test flash helper functionality
-	flashHelper, ok := rendererValues["flash"].(func(string) string)
+	flashHelper, ok := valuerValues["flash"].(func(string) string)
 	if !ok {
 		t.Error("Flash helper is not a function")
 	} else {
@@ -433,7 +430,7 @@ func TestAddHelpers(t *testing.T) {
 	}
 
 	// Test session helper functionality
-	sessionHelper, ok := rendererValues["session"].(func() *session.Session)
+	sessionHelper, ok := valuerValues["session"].(func() *session.Session)
 	if !ok {
 		t.Error("Session helper is not a function")
 	} else {
@@ -635,14 +632,6 @@ func TestSessionWithValuer(t *testing.T) {
 }
 
 // Helper types for testing
-type mockRenderer struct {
-	values map[string]any
-}
-
-func (m *mockRenderer) Set(key string, value any) {
-	m.values[key] = value
-}
-
 type mockValuer struct {
 	values map[string]any
 }

@@ -124,7 +124,7 @@ import (
     "fmt"
     "net/http"
 
-    "github.com/gobuffalo/plush/v5"
+    "maragu.dev/gomponents"
 
     "go.leapkit.dev/core/server"
 )
