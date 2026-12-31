@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net/http"
 	"path"
 	"time"
@@ -117,5 +118,13 @@ func WithServices(s *Services) Option {
 		if s != nil {
 			s.Attach(m.router)
 		}
+	}
+}
+
+// WithLogger configures the logger used by the server's request logger,
+// panic recoverer, and server.Error. When not set, slog.Default() is used.
+func WithLogger(l *slog.Logger) Option {
+	return func(m *mux) {
+		m.logger = l
 	}
 }
