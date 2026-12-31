@@ -12,7 +12,7 @@ import (
 // Path returns the fingerprinted path for a given
 // file. If an error occurs during the process, it
 // returns the original name.
-func (m *manager) Path(name string) string {
+func (m *Manager) Path(name string) string {
 	path, err := m.PathFor(name)
 	if err != nil {
 		return name
@@ -28,7 +28,7 @@ func (m *manager) Path(name string) string {
 // filename to open should be the file without the prefix
 // filename for the map should be the file without the prefix
 // filename returned should be the file with the prefix
-func (m *manager) PathFor(name string) (string, error) {
+func (m *Manager) PathFor(name string) (string, error) {
 	normalized := m.normalize(name)
 
 	m.fmut.RLock()
@@ -78,7 +78,7 @@ func (m *manager) PathFor(name string) (string, error) {
 //
 // Returns:
 //   - a normalized path string without leading slashes
-func (m *manager) normalize(name string) string {
+func (m *Manager) normalize(name string) string {
 	name = strings.TrimPrefix(path.Clean(name), "/")
 	servingPath := strings.TrimPrefix(path.Clean(m.servingPath), "/")
 	name = strings.TrimPrefix(path.Clean(name), servingPath)

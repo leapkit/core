@@ -67,6 +67,7 @@ func WithAssets(embedded fs.FS, servingPath string) Option {
 					vlr.Set("importMap", manager.ImportMap)
 				}
 
+				r = r.WithContext(assets.WithContext(r.Context(), manager))
 				h.ServeHTTP(w, r)
 			})
 		})

@@ -67,7 +67,7 @@ func WithCacheControl(value string) HandlerOption {
 	}
 }
 
-func (m *manager) HandlerPattern() string {
+func (m *Manager) HandlerPattern() string {
 	if m.servingPath == "/" {
 		return ""
 	}
@@ -78,7 +78,7 @@ func (m *manager) HandlerPattern() string {
 // Handler returns an http.Handler that serves the manager's assets (including
 // fingerprinted paths) with optional gzip compression for text/web formats and
 // immutable Cache-Control headers in production.
-func (m *manager) Handler(opts ...HandlerOption) http.Handler {
+func (m *Manager) Handler(opts ...HandlerOption) http.Handler {
 	cfg := handlerConfig{
 		gzip: true,
 	}
@@ -255,7 +255,7 @@ func addVaryHeader(h http.Header, value string) {
 //
 // This function implements the fs.FS interface and allows using the manager as a filesystem
 // compatible with standard library functions that expect an fs.FS.
-func (m *manager) Open(name string) (fs.File, error) {
+func (m *Manager) Open(name string) (fs.File, error) {
 	ext := filepath.Ext(name)
 	if ext == ".go" {
 		return nil, os.ErrNotExist
@@ -274,7 +274,7 @@ func (m *manager) Open(name string) (fs.File, error) {
 	return m.embedded.Open(name)
 }
 
-func (m *manager) ReadFile(name string) ([]byte, error) {
+func (m *Manager) ReadFile(name string) ([]byte, error) {
 	x, err := m.Open(name)
 	if err != nil {
 		return nil, err
