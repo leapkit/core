@@ -35,10 +35,9 @@ var defaultCatchAllHandler http.Handler = http.HandlerFunc(func(w http.ResponseW
 	Error(w, fmt.Errorf("404 page not found"), http.StatusNotFound)
 })
 
-// mux is the root server that contains a router group with a common prefix and middleware.
-// It also has a host and port configuration and serves as the main entry point
-// for handling HTTP requests.
-type mux struct {
+// Server is the root HTTP server that embeds a router group with middleware,
+// host/port configuration, and lifecycle management.
+type Server struct {
 	*router
 
 	host string
@@ -54,9 +53,9 @@ type mux struct {
 	shutdownTimeout time.Duration
 }
 
-// New creates a new server with the given options and default middleware.
-func New(options ...Option) *mux {
-	ss := &mux{
+// New creates a new Server with the given options and default middleware.
+func New(options ...Option) *Server {
+	ss := &Server{
 		router: &router{
 			prefix:     "",
 			mux:        http.NewServeMux(),
@@ -76,11 +75,11 @@ func New(options ...Option) *mux {
 	return ss
 }
 
-func (s *mux) Router() Router {
+func (s *Server) Router() Router {
 	return s.router
 }
 
-func (s *mux) Handler() http.Handler {
+func (s *Server) Handler() http.Handler {
 	// if no catch-all or root route has been set
 	// we use the default one
 	if s.rootSet == nil || !*s.rootSet {
@@ -90,13 +89,13 @@ func (s *mux) Handler() http.Handler {
 	return s
 }
 
-func (s *mux) Addr() string {
+func (s *Server) Addr() string {
 	return s.host + ":" + s.port
 }
 
 // ServeHTTP wraps the response writer with request/error-handler metadata and
 // dispatches the request to the underlying ServeMux.
-func (s *mux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rw := &response.Writer{
 		ResponseWriter: w,
 		Request:        r,
@@ -110,7 +109,7 @@ func (s *mux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // HTTPServer builds an *http.Server configured with the server's address,
 // handler, and timeouts.
-func (s *mux) HTTPServer() *http.Server {
+func (s *Server) HTTPServer() *http.Server {
 	readTimeout := defaultReadTimeout
 	writeTimeout := defaultWriteTimeout
 	idleTimeout := defaultIdleTimeout
@@ -134,7 +133,7 @@ func (s *mux) HTTPServer() *http.Server {
 // cancelled or the server encounters an error. When ctx is cancelled, it
 // performs a graceful shutdown waiting up to the configured shutdown timeout
 // and returns nil on clean shutdown.
-func (s *mux) ListenAndServe(ctx context.Context) error {
+func (s *Server) ListenAndServe(ctx context.Context) error {
 	ln, err := net.Listen("tcp", s.Addr())
 	if err != nil {
 		return err
@@ -146,7 +145,7 @@ func (s *mux) ListenAndServe(ctx context.Context) error {
 // Serve accepts incoming connections on ln and serves HTTP requests until ctx
 // is cancelled or the server encounters an error. When ctx is cancelled, it
 // performs a graceful shutdown and returns nil on clean shutdown.
-func (s *mux) Serve(ctx context.Context, ln net.Listener) error {
+func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
